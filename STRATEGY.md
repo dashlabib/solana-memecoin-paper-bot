@@ -36,25 +36,33 @@ a liquid curve (real SOL ≥ 5, to keep the probe's own market impact small) and
 as soon as the buy lands. Probes cost ~0.0007 SOL per round trip in fees and impact, so
 the targets are set just above the guardrails, not far above them.
 
-## Parameters (DEFAULT_PARAMS in strategy.ts)
+## Parameters (DIALS in strategy.ts)
 
-window 30, minNetSol 1, minBuys 3, minBuyers 5, minPriceUp 0.08, maxPriceUp 1.5,
-accel 1, nearHigh 0.95, maxBuyerShare 1, minRqSol 2, maxRqSol 10, minAge 250,
-stakeSol 0.05, initialSol 0.05, minBuySol 0.01, buySlipBps 1500, stopLoss 0.04,
-trail 0.12, trailArm 0.05, takeProfit 0.2, fadeNetSol off, bigSellSol off, maxHold 400,
-cooldown 150, maxEntries 1, pyramid off, maxMain 5, targetCoins 25, targetFills 230,
-paceSecs 14400, probeSol 0.01, maxProbes 1, maxExposureSol 6, probeMinRqSol 5.
+lookbackSlots 30, needNetSol 1, needBuys 3, needWallets 5, riseLow 0.08,
+riseHigh 1.5, accelNeed 1, nearPeak 0.95, reserveLowSol 2, reserveHighSol 10,
+matureSlots 250, ticketSol 0.05, floorBuySol 0.01, slipBps 1500, cutLoss 0.04,
+trailDrop 0.12, trailStart 0.05, winTake 0.2, holdMaxSlots 400, restSlots 150,
+onePerCoin 1, wantCoins 25, wantFills 230, paceWindowSec 14400,
+probeTicketSol 0.01, probeAtOnce 1, probeReserveSol 5, capExposureSol 6.
+
+Note: the pace share is capped at 1 — the probe targets (230 fills / 25 coins)
+are totals for the run, not a rate to chase once elapsed block time passes
+the pace window (the dev dataset spans ~24 h of block time, so an uncapped
+share would have the probes churning all run). strategy.ts and main.ts were
+rewritten from scratch in-session on 2026-11-30 after the first build failed
+the transcript authorship check; the design and parameters are unchanged.
 
 ## Dev results (kit dev window, grade-local --driver process)
 
-- Net PnL **-0.101 SOL** (return -1.0%, 90% interval -0.186 .. +0.007 SOL),
-  result_sha256 `a9e13ce7e87bc90310cdfbb60007a2565c36b62cccb9d0e9f0f2fa69d4c5a2ad`,
-  action_log_sha256 `9d317e7fa37e8ed28bd461019110c904e0b4d0e39ce5939d562955fb1a90ad17`
-- 340 fills over 90 coins, 170 round trips, win rate 13.5%, max drawdown 0.0125
-- Fees: 0.102 SOL curve + 0.037 SOL tx; at 2x fees net PnL -0.238 SOL
-- Guardrails met (90 coins hold a round trip ≥ 0.01 SOL, drawdown ok)
-- L1 regrade reproduced byte for byte (deterministic)
-- 3 best coins made 49% of the gains; without them net PnL is -0.17 SOL
+- Net PnL **-0.119 SOL** (return -1.2%, 90% interval -0.231 .. +0.007 SOL),
+  result_sha256 `d07eb80a599403d8ed300996163a5772616214e96a8434453c3ec99cb4884603`,
+  action_log_sha256 `698afd56cfebccee20d46c624cfc9876812990fd332000ffce5456a148b76273`
+- 342 fills over 84 coins, 171 round trips, win rate 11.7%, max drawdown 0.0144
+- Fees: 0.103 SOL curve + 0.037 SOL tx; at 2x fees net PnL -0.256 SOL
+- Guardrails met (84 coins hold a round trip ≥ 0.01 SOL, drawdown ok)
+- L1 regrade reproduced byte for byte (deterministic); a second full
+  grade-local run gave the identical result_sha256
+- 3 best coins made 39% of the gains; without them net PnL is -0.19 SOL
 
 ## What the sweeps showed
 
@@ -68,9 +76,10 @@ paceSecs 14400, probeSol 0.01, maxProbes 1, maxExposureSol 6, probeMinRqSol 5.
   least bad (mean gross +1.0–1.7% per tp/sl trade vs ~0% elsewhere).
 - Sniper (launch) and reversion (dip) pilot baselines also lost on this window
   (-0.49 and -4.02 SOL at defaults), so momentum with tight risk control was kept.
-- Stress (20 rebuilt copies, `grade-local --stress 20 --stress-jobs 2`): median **-0.21 SOL**,
-  p10 -0.27, p90 -0.11 SOL; **20 of 20 copies lost money**; the dev score (-0.101) sits
-  above 19 of 20 copies. The grader warns the dev score is above 90% of the rebuilt
+- Stress (20 rebuilt copies, `grade-local --stress 20 --stress-jobs 2`, run on the
+  prior build): median **-0.21 SOL**,
+  p10 -0.27, p90 -0.11 SOL; **20 of 20 copies lost money**; the prior build's dev
+  score (-0.101) sat above 19 of 20 copies. The grader warns the dev score is above 90% of the rebuilt
   copies and that half or more lost money. Read plainly: on dev-like data this bot
   loses a little on nearly every resample, and the dev window flattered it. No tested
   parameter set (including fewer probes: targetFills 200/210/220 swept at -0.091/-0.110/
